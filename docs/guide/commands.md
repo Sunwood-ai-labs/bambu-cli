@@ -20,6 +20,29 @@ bambu-cli status
 bambu-cli status --json
 ```
 
+## `ams`
+
+Read a fresh LAN status report from an A1 mini over TLS. The output lists each AMS Lite slot with its occupancy, material, label, and registered RGB. External spool data is omitted.
+
+```text
+bambu-cli ams [--studio] [--json] [--ca-file PATH]
+```
+
+Without `--studio`, the command uses the configured printer connection. With `--studio`, it uses the current Windows Bambu Studio LAN connection and its saved credentials for the selected A1 mini:
+
+```powershell
+bambu-cli ams --json
+bambu-cli ams --studio --json
+```
+
+Global connection options must come before the subcommand. If Studio has no unique active LAN connection, provide the confirmed printer address with `--ip`:
+
+```powershell
+bambu-cli --ip 192.168.1.50 ams --studio --json
+```
+
+The command loads the printer CA from the Bambu Studio installation. For another installation path, supply its certificate with `--ca-file PATH`.
+
 ## `slice`
 
 Run Bambu Studio CLI headlessly to produce a `.gcode.3mf` file.

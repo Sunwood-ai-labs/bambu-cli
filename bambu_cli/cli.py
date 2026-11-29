@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 import json
 import os
 import shutil
@@ -13,6 +14,8 @@ from typing import Any
 
 import bambulabs_api as bl
 
+from . import ams
+
 CONFIG_DIR = Path.home() / ".bambu-cli"
 CONFIG_FILE = CONFIG_DIR / "config.json"
 
@@ -20,6 +23,9 @@ DEFAULT_BAMBU_STUDIO_PATHS = [
     Path(r"C:\Program Files\Bambu Studio\bambu-studio.exe"),
     Path(r"C:\Program Files (x86)\Bambu Studio\bambu-studio.exe"),
 ]
+if local_app_data := os.environ.get("LOCALAPPDATA"):
+    DEFAULT_BAMBU_STUDIO_PATHS.append(Path(local_app_data) / "Programs/Bambu Studio/bambu-studio.exe")
+
 
 
 def load_config() -> dict[str, Any]:
@@ -220,6 +226,42 @@ def cmd_status(args: argparse.Namespace) -> int:
         printer.mqtt_stop()
 
 
+def cmd_ams(args: argparse.Namespace) -> int:
+    cfg = load_config()
+    if args.studio:
+        if args.serial or args.access_code:
+            raise ValueError("--studio は --serial または --access-code と併用できません。")
+        connection = ams.studio_connection(args.ip)
+    else:
+        ip, access_code, serial = resolve_credentials(args, cfg)
+        connection = ams.Connection(ip, serial, access_code)
+
+    ca_file = args.ca_file
+    if ca_file is None:
+        studio = find_bambu_studio(cfg)
+        ca_file = studio.parent / "resources/cert/printer.cer"
+    if not ca_file.is_file():
+        raise FileNotFoundError("Bambu Studio の printer.cer が見つかりません。--ca-file で指定してください。")
+
+    report = ams.read_ams_status(connection, ca_file, args.timeout)
+    observed_at = datetime.now().astimezone().isoformat(timespec="seconds")
+    slots = ams.ams_slots(report)
+    if args.json:
+        print(json.dumps({
+            "source": "A1 mini LAN MQTT full status",
+            "observed_at": observed_at,
+            "ams_lite": slots,
+        }, indent=2, ensure_ascii=False))
+    else:
+        for slot in slots:
+            if slot["loaded"]:
+                material = slot["label"] or slot["material"] or "材質未登録"
+                print(f'{slot["slot"]}: {material}  {slot["rgb"] or "色未登録"}')
+            else:
+                print(f'{slot["slot"]}: 空')
+    return 0
+
+
 def cmd_slice(args: argparse.Namespace) -> int:
     cfg = load_config()
     bambu_studio = find_bambu_studio(cfg, args.bambu_studio)
@@ -376,6 +418,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_status = sub.add_parser("status", help="プリンターの現在の状態を表示")
     p_status.add_argument("--json", action="store_true", help="MQTT の生 JSON データを出力")
     p_status.set_defaults(func=cmd_status)
+
+    p_ams = sub.add_parser("ams", help="A1 mini の AMS Lite 装着色・材質を LAN で取得")
+    p_ams.add_argument("--json", action="store_true", help="スロットと取得時刻を JSON で出力")
+    p_ams.add_argument("--studio", action="store_true", help="Windows の Bambu Studio が選択中の A1 mini に接続")
+    p_ams.add_argument("--ca-file", type=Path, help="Bambu Studio の printer.cer を指定")
+    p_ams.set_defaults(func=cmd_ams)
 
     # slice
     p_slice = sub.add_parser("slice", help="Bambu Studio CLI でモデルをスライス")

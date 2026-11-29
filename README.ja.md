@@ -42,6 +42,7 @@ Bambu Studio 本体の CLI はスライス専用でネットワーク印刷指�
 
 - **⚡ スライス〜印刷開始を 1 コマンド化**: `.stl` / `.3mf` / `.gcode.3mf` を受け取り、必要ならヘッドレススライス → FTPS (`990`) 転送 → MQTT (`8883`) で印刷開始。
 - **📊 実測テレメトリ & エージェント向け JSON 出力**: `bambu-cli status` で状態 (`RUNNING` 等)・レイヤー・進捗・残り時間・ノズル/ベッド/チャンバー温度・Wi-Fi 強度を取得（`--json` で生 MQTT ダンプ対応）。
+- **🎨 AMS Lite スプール照会**: `bambu-cli ams` で A1 mini の最新 LAN ステータスを TLS 経由で取得し、AMS Lite 各スロットの有無・素材・ラベル・登録済み RGB を表示。`--studio` では現在の Windows 版 Bambu Studio の LAN 接続と保存済み認証情報を利用できます。
 - **🎛️ 印刷制御 & G-code 送信**: `pause` / `resume` / `stop` / `light on|off` / 任意 `gcode` 送信に対応。
 - **🔒 認証情報のローカル分離**: IP・Access Code・Serial は `~/.bambu-cli/config.json` に保存（表示時は Access Code をマスク）。環境変数 `BAMBU_IP` / `BAMBU_ACCESS_CODE` / `BAMBU_SERIAL` でも上書き可能。
 
@@ -84,7 +85,24 @@ bambu-cli config --ip 192.168.1.50 --access-code 12345678 --serial 01P00A0000000
 bambu-cli status
 ```
 
-### 3. 転送＆印刷開始
+### 3. AMS Lite のスプールスロットを確認
+
+CLIに設定済みのA1 miniか、Windows版Bambu Studioで選択中のA1 miniから取得できます。
+
+```powershell
+# 設定済みのプリンターを使う
+bambu-cli ams --json
+
+# 現在の Bambu Studio の LAN 接続と保存済み認証情報を使う
+bambu-cli ams --studio --json
+
+# Studio に稼働中の LAN 接続が一意にない場合は、確認済みの IP を指定
+bambu-cli --ip 192.168.1.50 ams --studio --json
+```
+
+接続オプションと証明書の設定は[コマンド一覧](docs/ja/guide/commands.md#ams)を参照してください。
+
+### 4. 転送＆印刷開始
 
 ```powershell
 # スライス済み .gcode.3mf を転送して印刷開始
@@ -105,6 +123,7 @@ bambu-cli print .\model.stl --settings "machine.json;process.json" --filaments "
 | :--- | :--- |
 | `bambu-cli config` | 接続情報・デフォルト設定の保存と確認 |
 | `bambu-cli status [--json]` | 状態・進捗・レイヤー・温度・Wi-Fi 強度の取得 |
+| `bambu-cli ams [--studio] [--json] [--ca-file PATH]` | A1 mini の AMS Lite のスロット／スプール情報を TLS で取得（外部スプールを除外） |
 | `bambu-cli slice <file>` | Bambu Studio CLI でのヘッドレススライス |
 | `bambu-cli upload <file>` | FTPS (`990`) で `.gcode.3mf` をプリンターへ転送 |
 | `bambu-cli print <file>` | 必要に応じたスライス + FTPS 転送 + MQTT 印刷開始 |

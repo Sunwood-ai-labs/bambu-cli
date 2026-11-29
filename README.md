@@ -42,6 +42,7 @@ Bambu Studio's built-in CLI only handles slicing and does not send network print
 
 - **⚡ End-to-End Slice-to-Print**: Pass `.stl`, `.3mf`, or `.gcode.3mf` to `bambu-cli print` — slices headlessly when needed, uploads over FTPS (`990`), and starts printing over MQTT (`8883`).
 - **📊 Live Telemetry & Agent-Ready JSON**: `bambu-cli status` reports state (`RUNNING`, etc.), layer progress, remaining time, nozzle/bed/chamber temperatures, and Wi-Fi RSSI (`--json` dumps raw MQTT payload).
+- **🎨 AMS Lite Spool Lookup**: `bambu-cli ams` reads a fresh TLS-protected LAN status from an A1 mini and reports each AMS Lite slot's presence, material, label, and registered RGB. `--studio` reuses the current Windows Bambu Studio LAN connection and saved credentials.
 - **🎛️ Full Print & Hardware Control**: `pause`, `resume`, `stop`, `light on|off`, and raw `gcode` commands.
 - **🔒 Local Credential Isolation**: Stores printer IP, Access Code, and Serial in `~/.bambu-cli/config.json` (masks Access Code when printed) with `BAMBU_IP` / `BAMBU_ACCESS_CODE` / `BAMBU_SERIAL` env overrides.
 
@@ -84,7 +85,24 @@ bambu-cli config --ip 192.168.1.50 --access-code 12345678 --serial 01P00A0000000
 bambu-cli status
 ```
 
-### 3. Upload & Start Printing
+### 3. Inspect AMS Lite Spool Slots
+
+Use the configured A1 mini or reuse the active Windows Bambu Studio connection.
+
+```powershell
+# Use the configured printer
+bambu-cli ams --json
+
+# Reuse the current Bambu Studio LAN connection and saved credentials
+bambu-cli ams --studio --json
+
+# If Studio has no unique active LAN connection, provide the confirmed IP
+bambu-cli --ip 192.168.1.50 ams --studio --json
+```
+
+For connection options and certificate setup, see the [AMS command reference](docs/guide/commands.md#ams).
+
+### 4. Upload & Start Printing
 
 ```powershell
 # Upload sliced .gcode.3mf and start printing
@@ -105,6 +123,7 @@ bambu-cli print .\model.stl --settings "machine.json;process.json" --filaments "
 | :--- | :--- |
 | `bambu-cli config` | Save or inspect connection config and default paths/settings |
 | `bambu-cli status [--json]` | Inspect live state, layer, progress, temperatures, and Wi-Fi |
+| `bambu-cli ams [--studio] [--json] [--ca-file PATH]` | Read A1 mini AMS Lite slot and spool metadata over TLS (external spool excluded) |
 | `bambu-cli slice <file>` | Headless slice via Bambu Studio CLI |
 | `bambu-cli upload <file>` | Upload `.gcode.3mf` to the printer via FTPS (`990`) |
 | `bambu-cli print <file>` | Optional slice + FTPS upload + MQTT print start |

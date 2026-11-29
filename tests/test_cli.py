@@ -53,3 +53,35 @@ def test_print_parser_flags() -> None:
     assert args.plate == 2
     assert args.no_ams is True
     assert args.no_flow_cali is True
+
+
+def test_ams_studio_json_uses_live_occupancy(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ca_file = tmp_path / "printer.cer"
+    ca_file.touch()
+    connection = cli.ams.Connection("192.168.1.50", "030TEST", "testcode")
+    monkeypatch.setattr(cli.ams, "studio_connection", lambda ip: connection)
+    monkeypatch.setattr(cli.ams, "read_ams_status", lambda connection, ca_file, timeout: {
+        "ams": {
+            "tray_exist_bits": "9",
+            "ams": [{"id": "0", "tray": [
+                {"id": "0", "tray_type": "PLA-S", "tray_sub_brands": "Support for PLA", "tray_color": "FFFFFFFF"},
+                {"id": "1", "tray_type": "PLA", "tray_color": "FFFFFFFF"},
+                {"id": "3", "tray_type": "PLA"},
+            ]}],
+        },
+        "vt_tray": {"id": "254", "tray_type": "PLA", "tray_color": "000000FF"},
+    })
+    assert cli.main(["ams", "--studio", "--json", "--ca-file", str(ca_file)]) == 0
+    stdout = capsys.readouterr().out
+    result = json.loads(stdout)
+    assert result["source"] == "A1 mini LAN MQTT full status"
+    assert result["observed_at"]
+    assert result["ams_lite"] == [
+        {"slot": "A1", "loaded": True, "material": "PLA-S", "label": "Support for PLA", "rgb": "#FFFFFF"},
+        {"slot": "A2", "loaded": False, "material": None, "label": None, "rgb": None},
+        {"slot": "A3", "loaded": False, "material": None, "label": None, "rgb": None},
+        {"slot": "A4", "loaded": True, "material": "PLA", "label": None, "rgb": None},
+    ]
+    assert connection.access_code not in stdout
